@@ -2,7 +2,7 @@ import { redirect } from 'next/navigation';
 import { currentUser } from '@/lib/auth';
 import { dashboard } from '@/lib/data';
 export const dynamic = 'force-dynamic';
-const NAV = [['Dashboard','⌂','/'],['Clients','👥','/clients'],['Sales & Leads','◉','/workspace/leads'],['Projects','💼','/workspace/projects'],['Tasks','✓','/workspace/tasks'],['Team','👪','/workspace/team'],['Contracts','✎','/workspace/contracts'],['Finance','💳','/workspace/finance'],['Quality Control','🛡','/workspace/quality'],['Documents','📁','/workspace/documents'],['Notifications','♧','/workspace/notifications'],['Reports','📊','/workspace/reports'],['Audit Log','◷','/workspace/audit'],['Settings','⚙','/workspace/settings'],['Client Portal Accounts','♙','/workspace/portal-accounts']];
+const NAV = [['Dashboard','⌂','/'],['Clients','👥','/clients'],['Sales & Leads','◉','/workspace/leads'],['Projects','💼','/workspace/projects'],['Tasks','✓','/workspace/tasks'],['Team','👪','/workspace/team'],['Contracts','✎','/workspace/contracts'],['Finance','💳','/workspace/finance'],['Quality Control','🛡','/workspace/quality'],['Documents','📁','/workspace/documents'],['Notifications','♧','/workspace/notifications'],['Reports','📊','/workspace/reports'],['Audit Log','◷','/workspace/audit'],['Active Sessions','⌘','/workspace/sessions'],['Settings','⚙','/workspace/settings'],['Client Portal Accounts','♙','/workspace/portal-accounts']];
 const STATUS: Record<string,[string,string]> = { planning:['Planning','#e879f9'], in_progress:['In Progress','#9333ea'], review:['Review','#3b82f6'], pending:['Pending','#22c55e'], delivered:['Delivered','#f59e0b'], cancelled:['Cancelled','#6b7280'] };
 function Panel({ title, className = '', children }: { title: string; className?: string; children: React.ReactNode }) {
   return <section className={'card ' + className}><h2>{title}</h2>{children}</section>;
@@ -22,7 +22,7 @@ export default async function Page() {
   return <div className="shell">
     <aside>
       <div className="brand"><b>N</b><strong>NEXORA</strong><small>Beyond Ideas. Building the Future.</small></div>
-      <nav>{NAV.filter(([n]) => n !== 'Client Portal Accounts' || user.role === 'admin').map(([n, i, href], x) => href === '/' ? <a key={n} href={href} aria-current="page"><i>{i}</i>{n}</a> : ['Clients','Sales & Leads','Projects','Tasks','Team','Contracts','Finance','Quality Control','Documents','Notifications','Reports','Audit Log','Settings','Client Portal Accounts'].includes(n) ? <a key={n} href={href}><i>{i}</i>{n}</a> : <span key={n} title="Not built yet"><i>{i}</i>{n}<em>Soon</em></span>)}</nav>
+      <nav>{NAV.filter(([n]) => n !== 'Client Portal Accounts' || user.role === 'admin').map(([n, i, href], x) => href === '/' ? <a key={n} href={href} aria-current="page"><i>{i}</i>{n}</a> : ['Clients','Sales & Leads','Projects','Tasks','Team','Contracts','Finance','Quality Control','Documents','Notifications','Reports','Audit Log','Active Sessions','Settings','Client Portal Accounts'].includes(n) ? <a key={n} href={href}><i>{i}</i>{n}</a> : <span key={n} title="Not built yet"><i>{i}</i>{n}<em>Soon</em></span>)}</nav>
       <div className="promo"><strong>NEXORA</strong>Your Business<br />Growth Partner</div>
       <form className="me" method="post" action="/api/auth/logout"><div><strong>{user.name}</strong><small>{user.role}</small></div><button>Sign out</button></form>
     </aside>
