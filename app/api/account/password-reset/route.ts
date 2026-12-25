@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { pool, q } from '@/lib/db';
 import { hash } from '@/lib/auth';
 import { rateLimit } from '@/lib/rate-limit';
+import { logSecurityEvent } from '@/lib/security-events';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
 const digest=(v:string)=>createHash('sha256').update(v).digest('hex');
@@ -46,6 +47,7 @@ export async function POST(req:NextRequest){
    await client.query('delete from sessions where user_id=$1',[reset.user_id]);
    await client.query('update staff_password_resets set used_at=now() where user_id=$1 and used_at is null',[reset.user_id]);
    await client.query('commit');
+   await logSecurityEvent(req, reset.user_id, 'password_changed');
    return NextResponse.json({ok:true,message:'Password changed. Sign in with your new password.'});
   }catch(error){await client.query('rollback');console.error('Staff password reset failed',error);return NextResponse.json({error:'Unable to reset password.'},{status:500});}
   finally{client.release();}
