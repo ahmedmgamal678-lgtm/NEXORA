@@ -14,6 +14,7 @@ const memberId = await make('users', { name: 'W', email: 'w@t.io', password: pw,
 const mgr = await auth('login', { email: 'm@t.io', password: pw }), mem = await auth('login', { email: 'w@t.io', password: pw });
 const client = await make('clients', { name: 'Test client' });
 for (const t of ['leads', 'proposals', 'projects', 'tasks', 'documents']) ok(`list ${t}`, (await api(mgr, 'GET', t)).s, 200);
+ok('document metadata cannot bypass secure upload', (await api(mgr, 'POST', 'documents', { name: 'Forged', storage_key: 'documents/other.pdf' })).s, 405);
 ok('create lead', (await api(mgr, 'POST', 'leads', { name: 'L' })).s, 201);
 ok('update client', (await api(mgr, 'PATCH', `clients/${client}`, { status: 'active' })).s, 200);
 ok('unknown field refused', (await api(mgr, 'POST', 'clients', { name: 'x', id: 9 })).s, 400);

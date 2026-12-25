@@ -36,6 +36,7 @@ function valid(type: string, v: unknown) {
 export async function run(user: User, name: string, op: 'list' | 'create' | 'update' | 'remove', id?: number, body: Record<string, unknown> = {}) {
   const spec = Object.hasOwn(ENTITIES, name) ? ENTITIES[name] : undefined;
   if (!spec) throw new Fail(404, 'Unknown resource');
+  if (name === 'documents' && op === 'create') throw new Fail(405, 'Upload documents through the secure upload endpoint');
   const member = user.role === 'member';
   const ownTask = member && name === 'tasks' && (op === 'list' || (op === 'update' && Object.keys(body).join() === 'done'));
   if (!spec.roles.split(',').includes(user.role) && !ownTask) throw new Fail(403, 'Not allowed');
