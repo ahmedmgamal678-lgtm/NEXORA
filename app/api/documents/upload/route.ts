@@ -4,6 +4,7 @@ import path from 'node:path';
 import { deletePrivateObject, putPrivateObject } from '@/lib/object-storage';
 import { currentUser } from '@/lib/auth';
 import { pool, q } from '@/lib/db';
+import { rateLimit } from '@/lib/rate-limit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -30,6 +31,12 @@ export async function POST(req: NextRequest) {
   const user = await currentUser();
   if (!user) return NextResponse.json({ error: 'Sign in first' }, { status: 401 });
   if (!['admin', 'manager'].includes(user.role)) return NextResponse.json({ error: 'Manager access required' }, { status: 403 });
+  const contentLength = Number(req.headers.get('content-length') || 0);
+  if (Number.isFinite(contentLength) && contentLength > MAX + 256 * 1024) {
+    return NextResponse.json({ error: 'Upload request exceeds the 12 MB file limit' }, { status: 413 });
+  }
+  const gate = await rateLimit(`document-upload:${user.id}`, 20, 60 * 60);
+  if (!gate.allowed) return NextResponse.json({ error: 'Upload limit reached. Try again later.' }, { status: 429, headers: { 'Retry-After': String(gate.retryAfter) } });
   let form: FormData;
   try { form = await req.formData(); } catch { return NextResponse.json({ error: 'Invalid upload form' }, { status: 400 }); }
   const file = form.get('file');
@@ -39,7 +46,7 @@ export async function POST(req: NextRequest) {
   const projectRaw = String(form.get('project_id') || '').trim();
   const clientId = clientRaw ? Number(clientRaw) : null;
   const projectId = projectRaw ? Number(projectRaw) : null;
-  if (!(file instanceof File) || !name || name.length > 180 || file.size < 1 || file.size > MAX || (!clientId && !projectId) || (clientId && (!Number.isInteger(clientId) || clientId < 1)) || (projectId && (!Number.isInteger(projectId) || projectId < 1))) {
+  if (!(file instanceof File) || !name || name.length > 180 || file.name.length > 255 || file.size < 1 || file.size > MAX || (!clientId && !projectId) || (clientId && (!Number.isInteger(clientId) || clientId < 1)) || (projectId && (!Number.isInteger(projectId) || projectId < 1))) {
     return NextResponse.json({ error: 'Provide a name, a client or project, and a file up to 12 MB' }, { status: 400 });
   }
   const mime = file.type;

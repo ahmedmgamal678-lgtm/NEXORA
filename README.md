@@ -50,7 +50,7 @@ Open http://localhost:3000. The first visit creates the administrator account. N
 - Add schema changes as new numbered SQL migrations. Never edit an already-applied migration.
 
 ## Document file storage (migration 006)
-- Admins and managers can upload PDF, PNG, JPG, TXT, DOCX and XLSX files up to 12 MB.
+- Admins and managers can upload PDF, PNG, JPG, TXT, DOCX and XLSX files up to 12 MB. Upload requests are capped at 20 per staff user per hour and oversized declared request bodies are rejected before multipart parsing.
 - Binary files are stored in a **private S3-compatible bucket**; the database stores only the object key and metadata, including size and SHA-256 digest.
 - Downloads are streamed through authenticated server routes. Staff downloads require an admin/manager session; client downloads additionally require the document to be explicitly shared and owned by that client.
 - Configure `AWS_ENDPOINT_URL_S3`, `AWS_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and `NEXORA_STORAGE_BUCKET` from a private bucket. Never commit real credentials. The NEXORA Neon production branch currently has a private `nexora-private` bucket provisioned in `eu-central-1`; the matching scoped storage credential and Vercel environment variables have been configured for Production, Preview and Development. For new Neon branches/environments, declare the bucket in `neon.ts` (for example `buckets: { "nexora-private": {} }`), install `@neon/config`, link the project, run `neon deploy`, then pull the branch environment with `neon env pull`. Object Storage is available only in supported Neon regions.
