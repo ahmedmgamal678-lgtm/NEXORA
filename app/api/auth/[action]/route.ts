@@ -40,7 +40,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ act
     id = u.id;
   } else return new NextResponse('Not found', { status: 404 });
   const res = go('/');
-  const sessionToken = await createSession(id);
+  const sessionToken = await createSession(id, { ipAddress: (req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || '').split(',')[0].trim(), userAgent: req.headers.get('user-agent') });
   await logSecurityEvent(req, id, action === 'setup' ? 'account_setup' : 'login');
   res.cookies.set('session', sessionToken, { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/', maxAge: 604800 });
   return res;
