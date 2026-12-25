@@ -58,12 +58,12 @@ Open http://localhost:3000. The first visit creates the administrator account. N
 
 ## Client portal (migrations 007, 009 and 011)
 - Separate client portal authentication and seven-day sessions; staff sessions are not shared with portal sessions.
-- Admin-only portal account creation and account listing at `/workspace/portal-accounts`.
+- Admin-only portal account creation and account listing at `/workspace/portal-accounts`; admins can send one-time, seven-day activation invitations through Resend, and clients choose their own password.
 - Clients can view their projects, issued invoices, contracts and documents explicitly shared by staff; authorized downloads use private object storage.
 - Clients can send project messages and submit project-specific change requests. Admins/managers can reply, update request status, add an internal-only note and send a separate client-visible response from `/workspace/communication`.
 - Staff can switch document visibility between private and shared from the document library. Documents remain private by default.
 - Run `npm run migrate` after configuring `DATABASE_URL` to apply all pending migrations, including migration 013. Create a portal account from the admin workspace and share its initial credentials through a separate secure channel.
-- Portal account invitation emails and session audit coverage remain future work. Client portal password recovery uses one-time 30-minute links through the configured Resend email sender and requires migration 014.
+- Client portal invitations use one-time seven-day activation links through the configured Resend sender and require migration 015. Password recovery uses one-time 30-minute links and requires migration 014. Portal invitation and password-reset links are single-use; account activation revokes any existing portal sessions.
 
 ## Custom project workflows (migration 008)
 - Each project can define its own stages; no global or pre-filled workflow templates are created.
