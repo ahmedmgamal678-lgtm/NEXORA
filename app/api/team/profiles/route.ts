@@ -60,7 +60,8 @@ export async function POST(request: NextRequest) {
   const notes = typeof body.notes === 'string' ? body.notes.trim() : '';
   if (!Number.isSafeInteger(taskId) || taskId < 1 || !Number.isSafeInteger(userId) || userId < 1) return fail('Choose a valid task and team member');
   if (!Number.isFinite(hours) || hours <= 0 || hours > 24) return fail('Hours must be greater than 0 and no more than 24');
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(workDate) || Number.isNaN(Date.parse(`${workDate}T00:00:00Z`))) return fail('Choose a valid work date');
+  const parsedWorkDate = /^\d{4}-\d{2}-\d{2}$/.test(workDate) ? new Date(`${workDate}T00:00:00Z`) : null;
+  if (!parsedWorkDate || Number.isNaN(parsedWorkDate.getTime()) || parsedWorkDate.toISOString().slice(0, 10) !== workDate) return fail('Choose a valid work date');
   if (notes.length > 1000) return fail('Notes are too long');
   const allowed = await q(`select t.id from tasks t join users u on u.id=$2 and u.active=true
     where t.id=$1 and t.archived_at is null and (t.assignee_id=$2 or $3='admin' or $3='manager')`, [taskId,userId,actor.role]);
