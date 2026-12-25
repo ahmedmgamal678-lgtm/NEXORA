@@ -1,5 +1,5 @@
 // Needs the app on :3000 and an EMPTY test database. Creates test records.
-import pg from 'pg'; import assert from 'node:assert/strict';
+import pg from 'pg'; import assert from 'node:assert/strict'; import { randomBytes, scryptSync } from 'node:crypto';
 const B = 'http://localhost:3000', db = new pg.Client({ connectionString: process.env.DATABASE_URL }); await db.connect();
 let n = 0; const ok = (name, a, b) => { assert.equal(a, b, name); n++; console.log('PASS', name); };
 const cookie = r => r.headers.get('set-cookie')?.split(';')[0];
@@ -52,4 +52,37 @@ await assert.rejects(db.query('delete from audit_logs')); ok('audit log protecte
 ok('audit records who, without passwords', (await db.query("select count(*)::int n from audit_logs where user_id is not null and table_name='users' and after ? 'password_hash'")).rows[0].n, 0);
 await api(admin, 'PATCH', `users/${memberId}`, { active: false });
 ok('deactivated user signed out', (await api(mem, 'GET', 'tasks')).s, 401);
+
+const client2 = await make('clients', { name: 'Other client' });
+const project2 = await make('projects', { client_id: client2, name: 'Private project B' });
+const portalPassword = 'portal-test-password-12';
+const salt = randomBytes(16).toString('hex');
+const portalHash = salt + ':' + scryptSync(portalPassword, salt, 64).toString('hex');
+const portalEmail = 'portal@t.io';
+const portalUser = (await db.query(
+  'insert into client_portal_users(client_id,name,email,password_hash) values($1,$2,$3,$4) returning id',
+  [client, 'Portal Test', portalEmail, portalHash]
+)).rows[0].id;
+const portalForm = new URLSearchParams({ email: portalEmail, password: portalPassword });
+const portalLogin = await fetch(`${B}/api/portal/login`, { method: 'POST', body: portalForm, redirect: 'manual' });
+const portalCookie = cookie(portalLogin);
+ok('portal login succeeds', portalLogin.status, 303);
+assert.ok(portalCookie, 'portal session cookie is set'); n++;
+const portalMessage = new URLSearchParams({ action: 'message', project_id: String(project), body: 'Portal message' });
+const sentMessage = await fetch(`${B}/api/portal/communication`, { method: 'POST', headers: { cookie: portalCookie }, body: portalMessage, redirect: 'manual' });
+ok('portal client can message own project', sentMessage.status, 303);
+const crossMessage = new URLSearchParams({ action: 'message', project_id: String(project2), body: 'Should not cross tenants' });
+const deniedMessage = await fetch(`${B}/api/portal/communication`, { method: 'POST', headers: { cookie: portalCookie }, body: crossMessage, redirect: 'manual' });
+ok('portal client cannot message another client project', deniedMessage.status, 404);
+const portalPage = await fetch(`${B}/portal`, { headers: { cookie: portalCookie } });
+const portalHtml = await portalPage.text();
+ok('portal displays own project', portalHtml.includes('P'));
+ok('portal hides other client project', !portalHtml.includes('Private project B'));
+const privateDoc = (await db.query(
+  "insert into documents(client_id,project_id,name,category,storage_key,uploaded_by,file_name,mime_type,size_bytes,sha256,shared_with_client) values($1,$2,'Private','test','documents/private-test.pdf',$3,'private.pdf','application/pdf',10,$4,true) returning id",
+  [client2, project2, 1, '0'.repeat(64)]
+)).rows[0].id;
+const privateDownload = await fetch(`${B}/api/portal/documents/${privateDoc}/download`, { headers: { cookie: portalCookie } });
+ok('portal cannot download another client document', privateDownload.status, 404);
+
 console.log(n, 'checks passed'); await db.end();
