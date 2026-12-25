@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { pool, q } from '@/lib/db';
-import { hash, verify, createSession, endSession } from '@/lib/auth';
+import { hash, verify, createSession, endSession, currentUser } from '@/lib/auth';
+import { logSecurityEvent } from '@/lib/security-events';
 import { rateLimit } from '@/lib/rate-limit';
 const go = (path: string) => new NextResponse(null, { status: 303, headers: { Location: path } });
 export async function POST(req: NextRequest, { params }: { params: Promise<{ action: string }> }) {
@@ -16,6 +17,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ act
     if (!perIdentity.allowed || !perIp.allowed) return new NextResponse('Too many attempts. Try again later.', { status: 429, headers: { 'Retry-After': String(gate.retryAfter) } });
   }
   if (action === 'logout') {
+    const staff = await currentUser();
+    if (staff) await logSecurityEvent(req, staff.id, 'logout');
     await endSession(req.cookies.get('session')?.value ?? '');
     const res = go('/login'); res.cookies.delete('session'); return res;
   }
@@ -37,6 +40,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ act
     id = u.id;
   } else return new NextResponse('Not found', { status: 404 });
   const res = go('/');
-  res.cookies.set('session', await createSession(id), { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/', maxAge: 604800 });
+  const sessionToken = await createSession(id);
+  await logSecurityEvent(req, id, action === 'setup' ? 'account_setup' : 'login');
+  res.cookies.set('session', sessionToken, { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/', maxAge: 604800 });
   return res;
 }
