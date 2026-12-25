@@ -10,7 +10,7 @@ export const ENTITIES: Record<string, Spec> = Object.fromEntries([
   e('client_notes', 'client_id,body', { client_id: 'id', body: 'text' }, { stamp: 'author_id' }),
   e('proposals', 'client_id,title,total', { client_id: 'id', lead_id: 'id', title: 'text', total: 'money', status: 'draft|sent|approved|rejected' }),
   e('contracts', 'reference,client_id,title,amount', { reference: 'text', client_id: 'id', project_id: 'id', title: 'text', amount: 'money', status: 'draft|sent|accepted|rejected|expired', sent_on: 'date', expires_on: 'date', notes: 'text' }, { stamp: 'created_by' }),
-  e('projects', 'client_id,name', { client_id: 'id', proposal_id: 'id', manager_id: 'id', current_stage_id: 'id', name: 'text', category: 'text', status: 'planning|in_progress|review|pending|delivered|cancelled', progress: 'percent', budget: 'money', deadline: 'date' }),
+  e('projects', 'client_id,name', { client_id: 'id', proposal_id: 'id', manager_id: 'id', current_stage_id: 'id', name: 'text', category: 'text', status: 'planning|in_progress|review|pending|delivered|cancelled', progress: 'percent', budget: 'nonnegativeMoney', deadline: 'date' }),
   e('project_stages', 'project_id,name,position', { project_id: 'id', name: 'text', position: 'nonnegativeInt', color: 'hexColor', is_terminal: 'bool' }),
   e('tasks', 'project_id,title', { project_id: 'id', stage_id: 'id', parent_id: 'id', assignee_id: 'id', title: 'text', due_date: 'date', done: 'bool' }),
   e('documents', 'name,storage_key', { client_id: 'id', project_id: 'id', name: 'text', category: 'text' }, { stamp: 'uploaded_by', readonly: true }),
@@ -21,6 +21,11 @@ export const ENTITIES: Record<string, Spec> = Object.fromEntries([
 ]);
 export class Fail extends Error { constructor(public code: number, message: string) { super(message); } }
 function valid(type: string, v: unknown) {
+  if (type === 'money' || type === 'nonnegativeMoney') {
+    const s = typeof v === 'number' && Number.isFinite(v) ? String(v) : typeof v === 'string' ? v : '';
+    const min = type === 'money' ? 0.000001 : 0;
+    return /^\\d{1,12}(\\.\\d{1,2})?$/.test(s) && Number(s) >= min;
+  }
   if (type === 'bool') return typeof v === 'boolean';
   if (type === 'id') return Number.isInteger(v) && (v as number) > 0 && (v as number) < 2 ** 31;
   if (type === 'percent' || type === 'nonnegativeInt') return Number.isInteger(v) && (v as number) >= 0 && (type !== 'percent' || (v as number) <= 100);
