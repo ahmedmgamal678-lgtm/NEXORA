@@ -27,7 +27,7 @@ export async function POST(req: NextRequest) {
   try {
     await client.query('begin');
     const invitation = (await client.query(
-      'select portal_user_id from client_portal_invitations where token_hash=$1 and used_at is null and expires_at>now() for update',
+      'select i.portal_user_id from client_portal_invitations i join client_portal_users u on u.id=i.portal_user_id where i.token_hash=$1 and i.used_at is null and i.expires_at>now() and u.active=true for update of i',
       [tokenHash],
     )).rows[0];
     if (!invitation) {
@@ -35,7 +35,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.redirect(new URL('/portal/accept-invite?error=invalid', req.url), 303);
     }
     const changed = await client.query(
-      'update client_portal_users set password_hash=$1,active=true where id=$2',
+      'update client_portal_users set password_hash=$1 where id=$2 and active=true',
       [hash(password), invitation.portal_user_id],
     );
     if (changed.rowCount !== 1) {
