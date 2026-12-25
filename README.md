@@ -63,7 +63,7 @@ Open http://localhost:3000. The first visit creates the administrator account. N
 - Clients can send project messages and submit project-specific change requests. Admins/managers can reply, update request status, add an internal-only note and send a separate client-visible response from `/workspace/communication`.
 - Staff can switch document visibility between private and shared from the document library. Documents remain private by default.
 - Run `npm run migrate` after configuring `DATABASE_URL` to apply all pending migrations, including migration 013. Create a portal account from the admin workspace and share its initial credentials through a separate secure channel.
-- Portal account invitation emails, self-service password reset, and session audit coverage remain future work.
+- Portal account invitation emails and session audit coverage remain future work. Client portal password recovery uses one-time 30-minute links through the configured Resend email sender and requires migration 014.
 
 ## Custom project workflows (migration 008)
 - Each project can define its own stages; no global or pre-filled workflow templates are created.
