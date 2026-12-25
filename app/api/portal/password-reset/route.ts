@@ -86,7 +86,11 @@ export async function POST(req: NextRequest) {
         await client.query('rollback');
         return redirect(req, '/portal/password-reset?error=invalid');
       }
-      await client.query('update client_portal_users set password_hash=$1 where id=$2 and active=true', [hash(password), reset.portal_user_id]);
+      const changed = await client.query('update client_portal_users set password_hash=$1 where id=$2 and active=true', [hash(password), reset.portal_user_id]);
+      if (changed.rowCount !== 1) {
+        await client.query('rollback');
+        return redirect(req, '/portal/password-reset?error=invalid');
+      }
       await client.query('delete from client_portal_sessions where portal_user_id=$1', [reset.portal_user_id]);
       await client.query('update client_portal_password_resets set used_at=now() where portal_user_id=$1 and used_at is null', [reset.portal_user_id]);
       await client.query('commit');
