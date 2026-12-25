@@ -27,6 +27,8 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
+  const origin = request.headers.get('origin');
+  if (origin && new URL(origin).host !== request.headers.get('host')) return fail('Cross-site request', 403);
   const actor = await currentUser();
   if (!actor) return fail('Authentication required', 401);
   if (actor.role === 'member') return fail('Not allowed', 403);
