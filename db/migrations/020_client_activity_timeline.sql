@@ -29,17 +29,11 @@ declare
   v_summary text;
 begin
   if tg_op = 'DELETE' then
-    v_data := to_jsonb(old);
-    v_before := v_data;
-    v_after := null;
+    v_data := to_jsonb(old); v_before := v_data; v_after := null;
   elsif tg_op = 'UPDATE' then
-    v_data := to_jsonb(new);
-    v_before := to_jsonb(old);
-    v_after := v_data;
+    v_data := to_jsonb(new); v_before := to_jsonb(old); v_after := v_data;
   else
-    v_data := to_jsonb(new);
-    v_before := null;
-    v_after := v_data;
+    v_data := to_jsonb(new); v_before := null; v_after := v_data;
   end if;
 
   v_entity_id := nullif(v_data->>'id','')::bigint;
@@ -59,13 +53,11 @@ begin
   if v_client_id is null and tg_table_name = 'payments' then
     select client_id into v_client_id from invoices where id = nullif(v_data->>'invoice_id','')::int;
   elsif v_client_id is null and tg_table_name = 'task_work_logs' then
-    select p.client_id into v_client_id
-      from tasks t join projects p on p.id=t.project_id
+    select p.client_id into v_client_id from tasks t join projects p on p.id=t.project_id
       where t.id=nullif(v_data->>'task_id','')::int;
   elsif v_client_id is null and tg_table_name = 'document_versions' then
-    select coalesce(d.client_id,p.client_id) into v_client_id
-      from documents d left join projects p on p.id=d.project_id
-      where d.id=nullif(v_data->>'document_id','')::int;
+    select coalesce(d.client_id,p.client_id) into v_client_id from documents d
+      left join projects p on p.id=d.project_id where d.id=nullif(v_data->>'document_id','')::int;
   elsif v_client_id is null and tg_table_name = 'client_portal_sessions' then
     select client_id into v_client_id from client_portal_users
       where id=nullif(v_data->>'portal_user_id','')::int;
@@ -77,17 +69,15 @@ begin
   if v_actor_id is not null then
     v_actor_kind := 'staff';
   elsif nullif(v_data->>'portal_user_id','') is not null then
-    v_actor_id := nullif(v_data->>'portal_user_id','')::int;
-    v_actor_kind := 'client';
+    v_actor_id := nullif(v_data->>'portal_user_id','')::int; v_actor_kind := 'client';
   elsif tg_table_name = 'client_portal_users' then
-    v_actor_id := v_entity_id::int;
-    v_actor_kind := 'client';
+    v_actor_id := v_entity_id::int; v_actor_kind := 'client';
   end if;
 
   v_summary := case tg_table_name
-    when 'clients' then 'Client profile ' || case v_action when 'INSERT' then 'created' when 'UPDATE' then 'updated' else 'archived' end
+    when 'clients' then 'Client profile ' || case v_action when 'insert' then 'created' when 'update' then 'updated' else 'archived' end
     when 'leads' then 'Lead ' || v_action
-    when 'client_notes' then 'Client note ' || case v_action when 'INSERT' then 'added' else v_action end
+    when 'client_notes' then 'Client note ' || case v_action when 'insert' then 'added' else v_action end
     when 'proposals' then 'Proposal ' || v_action
     when 'contracts' then 'Contract ' || v_action
     when 'projects' then 'Project ' || v_action
@@ -97,7 +87,7 @@ begin
     when 'invoices' then 'Invoice ' || v_action
     when 'payments' then 'Payment ' || v_action
     when 'expenses' then 'Expense ' || v_action
-    when 'documents' then 'Document ' || case v_action when 'INSERT' then 'uploaded' when 'UPDATE' then 'updated' else 'archived' end
+    when 'documents' then 'Document ' || case v_action when 'insert' then 'uploaded' when 'update' then 'updated' else 'archived' end
     when 'document_versions' then 'Document version uploaded'
     when 'quality_reviews' then 'Quality review ' || v_action
     when 'project_members' then 'Project team ' || v_action
@@ -115,8 +105,7 @@ begin
 end $$;
 
 do $$
-declare
-  t text;
+declare t text;
 begin
   foreach t in array array[
     'clients','leads','client_notes','proposals','contracts','projects','tasks',
