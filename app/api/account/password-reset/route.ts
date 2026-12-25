@@ -20,6 +20,7 @@ export async function POST(req:NextRequest){
   const [user]=await q('select id,email from users where email=$1 and active=true',[email]);
   const apiKey=process.env.RESEND_API_KEY,from=process.env.NOTIFICATION_FROM_EMAIL;
   if(user&&apiKey&&from){
+   await q('update staff_password_resets set used_at=now() where user_id=$1 and used_at is null',[user.id]);
    const token=randomBytes(32).toString('hex'), tokenHash=digest(token);
    await q("insert into staff_password_resets(token_hash,user_id,expires_at) values($1,$2,now()+interval '30 minutes')",[tokenHash,user.id]);
    const link=new URL('/forgot-password',req.nextUrl.origin);link.searchParams.set('token',token);
