@@ -99,8 +99,8 @@ begin
 
   insert into client_activity(client_id,actor_kind,actor_id,event_type,entity_table,entity_id,summary,before_data,after_data)
   values(v_client_id,v_actor_kind,v_actor_id,v_action,tg_table_name,v_entity_id,v_summary,
-    case when v_before is null then null else v_before - 'password_hash' - 'storage_key' end,
-    case when v_after is null then null else v_after - 'password_hash' - 'storage_key' end);
+    case when v_before is null then null else v_before - 'password_hash' - 'storage_key' - 'token_hash' end,
+    case when v_after is null then null else v_after - 'password_hash' - 'storage_key' - 'token_hash' end);
   return null;
 end $$;
 
