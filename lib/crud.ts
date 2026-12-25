@@ -13,7 +13,7 @@ export const ENTITIES: Record<string, Spec> = Object.fromEntries([
   e('projects', 'client_id,name', { client_id: 'id', proposal_id: 'id', manager_id: 'id', current_stage_id: 'id', name: 'text', category: 'text', status: 'planning|in_progress|review|pending|delivered|cancelled', progress: 'percent', budget: 'money', deadline: 'date' }),
   e('project_stages', 'project_id,name,position', { project_id: 'id', name: 'text', position: 'nonnegativeInt', color: 'hexColor', is_terminal: 'bool' }),
   e('tasks', 'project_id,title', { project_id: 'id', stage_id: 'id', parent_id: 'id', assignee_id: 'id', title: 'text', due_date: 'date', done: 'bool' }),
-  e('documents', 'name,storage_key', { client_id: 'id', project_id: 'id', name: 'text', category: 'text' }, { stamp: 'uploaded_by' }),
+  e('documents', 'name,storage_key', { client_id: 'id', project_id: 'id', name: 'text', category: 'text' }, { stamp: 'uploaded_by', readonly: true }),
   e('quality_reviews', 'project_id,decision', { project_id: 'id', decision: 'approved|rejected', comment: 'text' }, { stamp: 'reviewer_id', remove: undefined, readonly: true }),
   e('invoices', 'number,client_id,amount', { number: 'text', client_id: 'id', project_id: 'id', amount: 'money', status: 'draft|issued', due_on: 'date' }, { roles: 'admin', remove: 'voidStatus' }),
   e('payments', 'invoice_id,amount,received_on', { invoice_id: 'id', amount: 'money', received_on: 'date' }, { roles: 'admin', remove: 'void' }),
