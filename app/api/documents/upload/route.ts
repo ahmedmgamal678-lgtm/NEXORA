@@ -76,6 +76,8 @@ export async function POST(req: NextRequest) {
       const result = await conn.query(`insert into documents(client_id,project_id,name,category,storage_key,uploaded_by,file_name,mime_type,size_bytes,sha256)
         values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) returning id,name,file_name,mime_type,size_bytes,created_at`,
         [clientId, projectId, name, category || 'general', key, user.id, file.name.slice(0, 255), mime, bytes.length, sha]);
+      const doc = result.rows[0];
+      await conn.query(`insert into document_versions(document_id,version_number,storage_key,file_name,mime_type,size_bytes,sha256,uploaded_by) values($1,1,$2,$3,$4,$5,$6,$7)`, [doc.id, key, file.name.slice(0,255), mime, bytes.length, sha, user.id]);
       await conn.query('commit');
       return NextResponse.json(result.rows[0], { status: 201 });
     } catch (error) {
