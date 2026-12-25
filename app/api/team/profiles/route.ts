@@ -59,7 +59,7 @@ export async function POST(request: NextRequest) {
   const notes = typeof body.notes === 'string' ? body.notes.trim() : '';
   if (!Number.isSafeInteger(taskId) || taskId < 1 || !Number.isSafeInteger(userId) || userId < 1) return fail('Choose a valid task and team member');
   if (!Number.isFinite(hours) || hours <= 0 || hours > 24) return fail('Hours must be greater than 0 and no more than 24');
-  const parsedWorkDate = /^\\d{4}-\\d{2}-\\d{2}$/.test(workDate) ? new Date(`${workDate}T00:00:00Z`) : null;
+  const parsedWorkDate = /^\d{4}-\d{2}-\d{2}$/.test(workDate) ? new Date(`${workDate}T00:00:00Z`) : null;
   if (!parsedWorkDate || Number.isNaN(parsedWorkDate.getTime()) || parsedWorkDate.toISOString().slice(0, 10) !== workDate) return fail('Choose a valid work date');
   if (notes.length > 1000) return fail('Notes are too long');
   const client = await pool.connect();
