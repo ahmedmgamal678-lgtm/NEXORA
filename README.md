@@ -3,7 +3,7 @@
 Private internal management system. No deployment or remote publishing is performed by this project workflow.
 
 ## Run locally
-Use Node.js 22 and PostgreSQL 16. Create an empty database, copy `.env.example` to `.env`, set `DATABASE_URL`, then run:
+Use Node.js 22 and PostgreSQL 16. Copy `.env.example` to `.env`, set `DATABASE_URL` and the private storage credentials when you are ready to enable document uploads, then run:
 
 ```bash
 npm install
