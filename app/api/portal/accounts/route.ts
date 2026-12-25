@@ -28,7 +28,7 @@ export async function POST(req: NextRequest) {
       const exists = await c.query('select 1 from clients where id=$1 and archived_at is null', [b.client_id]);
       if (!exists.rowCount) { await c.query('rollback'); return NextResponse.json({ error: 'Client not found' }, { status: 404 }); }
       const row = (await c.query(`insert into client_portal_users(client_id,name,email,password_hash) values($1,$2,$3,$4)
-        returning id,client_id,name,email,active,created_at`, [b.client_id,b.name.trim(),b.email.toLowerCase(),hash(randomBytes(48).toString('base64url'))])).rows[0];
+        returning id,client_id,name,email,active,created_at`, [b.client_id,b.name.trim(),b.email.trim().toLowerCase(),hash(randomBytes(48).toString('base64url'))])).rows[0];
       await c.query('commit');
       return NextResponse.json(row, { status: 201 });
     } catch (e) { await c.query('rollback'); throw e; } finally { c.release(); }
