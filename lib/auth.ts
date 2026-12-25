@@ -5,7 +5,19 @@ export type User = { id: number; name: string; role: 'admin' | 'manager' | 'memb
 const sha = (t: string) => createHash('sha256').update(t).digest('hex');
 export const sessionTokenHash = sha;
 export const hash = (p: string, salt = randomBytes(16).toString('hex')) => salt + ':' + scryptSync(p, salt, 64).toString('hex');
-export const verify = (p: string, stored: string) => timingSafeEqual(Buffer.from(hash(p, stored.split(':')[0])), Buffer.from(stored));
+export const verify = (p: string, stored: string) => {
+  // Treat malformed or legacy-corrupt hashes as a failed login, never as a server error.
+  if (typeof stored !== 'string') return false;
+  const parts = stored.split(':');
+  if (parts.length !== 2 || !/^[a-f0-9]{32}$/i.test(parts[0]) || !/^[a-f0-9]{128}$/i.test(parts[1])) return false;
+  try {
+    const candidate = Buffer.from(scryptSync(p, parts[0], 64).toString('hex'));
+    const expected = Buffer.from(parts[1]);
+    return candidate.length === expected.length && timingSafeEqual(candidate, expected);
+  } catch {
+    return false;
+  }
+};
 export async function createSession(userId: number, metadata: { ipAddress?: string | null; userAgent?: string | null } = {}) {
   const token = randomBytes(32).toString('hex');
   const ua = (metadata.userAgent ?? '').slice(0, 1000) || null;
@@ -19,7 +31,7 @@ export async function currentUser(): Promise<User | undefined> {
   const t = (await cookies()).get('session')?.value;
   if (!t) return;
   const tokenHash = sha(t);
-  await q("update sessions set last_seen_at=now() where token_hash=$1 and last_seen_at < now()-interval '5 minutes'", [tokenHash]);
+  await q("update sessions set last_seen_at=now() where token_hash=$1 and expires_at>now() and last_seen_at < now()-interval '5 minutes'", [tokenHash]);
   return (await q('select u.id,u.name,u.role from sessions s join users u on u.id=s.user_id where s.token_hash=$1 and s.expires_at>now() and u.active', [tokenHash]))[0];
 }
 
