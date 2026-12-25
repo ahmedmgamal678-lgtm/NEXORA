@@ -35,7 +35,7 @@ Open http://localhost:3000. The first visit creates the administrator account. N
 - Reports: live sales pipeline, project status, task performance, admin-only financial summaries and role-restricted UTF-8 CSV exports
 - Settings: admin-only company profile, currency/timezone and workspace preferences
 - Contracts: client/project-linked contract register with status, dates, value and internal notes
-- Security: authenticated password changes revoke all active sessions; admin-only read-only audit log (latest 250 records); persistent PostgreSQL rate limits for authentication, CRUD and report exports
+- Security: authenticated password changes revoke all active sessions; admin-only read-only audit log (latest 250 records); persistent PostgreSQL rate limits for staff/client-portal sign-in, client/staff messaging, CRUD APIs and report exports
 
 ## Important implementation notes
 - All records are persisted through the PostgreSQL API; the UI does not seed demo records.
@@ -45,7 +45,7 @@ Open http://localhost:3000. The first visit creates the administrator account. N
 - Documents support private binary uploads to an S3-compatible object store. Contracts track references, values, dates and decision status; they are operational records, not legal advice or e-signatures.
 - Reports are read-only live summaries with CSV export for clients, leads, projects, tasks and (admins only) finance. Export endpoints enforce role checks, member task exports are limited to the signed-in member, and CSV cells are escaped against spreadsheet formula injection.
 - Notifications are generated when the inbox is opened. Optional staff email delivery is supported through Resend when `RESEND_API_KEY` and `NOTIFICATION_FROM_EMAIL` are configured; delivery is queued with retry tracking in migration 013. SMS and WhatsApp delivery are not integrated.
-- Persistent PostgreSQL rate limits protect sign-in/setup attempts, generic CRUD APIs and report exports; apply migration 012 before using the updated APIs.
+- Persistent PostgreSQL rate limits protect sign-in/setup attempts, client-portal sign-in, client/staff messaging, generic CRUD APIs and report exports; apply migration 012 before using the updated APIs.
 - Dedicated client and project detail pages show linked projects, tasks, project stages/history, documents and internal client notes. Currency and date-format preferences are applied to finance/report views and generic module labels/date columns; timezone-aware formatting is used in finance views. Some older screens still need a full formatting pass. Password changes sign out all sessions. The audit screen is read-only and shows the latest 250 database-triggered changes.
 - Add schema changes as new numbered SQL migrations. Never edit an already-applied migration.
 
