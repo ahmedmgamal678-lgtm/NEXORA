@@ -11,7 +11,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
     {first && <label>Name<input name="name" required /></label>}
     <label>Email<input name="email" type="email" required /></label>
     <label>Password<input name="password" type="password" required minLength={first ? 10 : 1} /></label>
-    {error && <p role="alert">{error === 'wrong' ? 'Email or password is incorrect.' : 'Enter a name, an email and at least 10 characters.'}</p>}
+    {!first && <a href="/forgot-password">Forgot password?</a>}\n    {error && <p role="alert">{error === 'wrong' ? 'Email or password is incorrect.' : 'Enter a name, an email and at least 10 characters.'}</p>}
     <button>{first ? 'Create account' : 'Sign in'}</button>
   </form></main>;
 }

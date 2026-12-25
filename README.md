@@ -35,7 +35,7 @@ Open http://localhost:3000. The first visit creates the administrator account. N
 - Reports: live sales pipeline, project status, task performance, admin-only financial summaries and role-restricted UTF-8 CSV exports
 - Settings: admin-only company profile, currency/timezone and workspace preferences
 - Contracts: client/project-linked contract register with status, dates, value and internal notes
-- Security: authenticated password changes revoke all active sessions; admin-only read-only database audit log and staff security-event history (latest 250 records each, migration 016); persistent PostgreSQL rate limits for staff/client-portal sign-in, client/staff messaging, CRUD APIs and report exports
+- Security: authenticated password changes revoke all active sessions; staff can request one-time password recovery links through Resend (migration 018); admin-only read-only database audit log and staff security-event history (latest 250 records each, migration 016); persistent PostgreSQL rate limits for staff/client-portal sign-in, client/staff messaging, CRUD APIs and report exports
 
 ## Important implementation notes
 - All records are persisted through the PostgreSQL API; the UI does not seed demo records.
