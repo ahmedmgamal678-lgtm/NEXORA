@@ -76,8 +76,9 @@ const deniedMessage = await fetch(`${B}/api/portal/communication`, { method: 'PO
 ok('portal client cannot message another client project', deniedMessage.status, 404);
 const portalPage = await fetch(`${B}/portal`, { headers: { cookie: portalCookie } });
 const portalHtml = await portalPage.text();
-ok('portal displays own project', portalHtml.includes('P'));
-ok('portal hides other client project', !portalHtml.includes('Private project B'));
+ok('portal page loads', portalPage.status, 200);
+ok('portal displays own project', portalHtml.includes('<h3>P</h3>'), true);
+ok('portal hides other client project', portalHtml.includes('Private project B'), false);
 const privateDoc = (await db.query(
   "insert into documents(client_id,project_id,name,category,storage_key,uploaded_by,file_name,mime_type,size_bytes,sha256,shared_with_client) values($1,$2,'Private','test','documents/private-test.pdf',$3,'private.pdf','application/pdf',10,$4,true) returning id",
   [client2, project2, 1, '0'.repeat(64)]
