@@ -17,7 +17,7 @@ export async function POST(req: NextRequest) {
   const gate = await rateLimit(`portal-account-create:${user.id}`, 20, 60 * 60);
   if (!gate.allowed) return NextResponse.json({ error: 'Account creation limit reached. Try again later.' }, { status: 429, headers: { 'Retry-After': String(gate.retryAfter) } });
   const b = await req.json().catch(() => null);
-  if (!b || !Number.isInteger(b.client_id) || b.client_id < 1 || typeof b.name !== 'string' || !b.name.trim() || typeof b.email !== 'string' || !/^\S+@\S+\.\S+$/.test(b.email) || false) {
+  if (!b || !Number.isInteger(b.client_id) || b.client_id < 1 || typeof b.name !== 'string' || !b.name.trim() || typeof b.email !== 'string' || !/^\S+@\S+\.\S+$/.test(b.email)) {
     return NextResponse.json({ error: 'Provide a client, name and valid email.' }, { status: 400 });
   }
   try {
