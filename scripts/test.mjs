@@ -84,6 +84,8 @@ const privateDoc = (await db.query(
   "insert into documents(client_id,project_id,name,category,storage_key,uploaded_by,file_name,mime_type,size_bytes,sha256,shared_with_client) values($1,$2,'Private','test','documents/private-test.pdf',$3,'private.pdf','application/pdf',10,$4,true) returning id",
   [client2, project2, 1, '0'.repeat(64)]
 )).rows[0].id;
+ok('document storage key cannot be changed through generic API', (await api(mgr, 'PATCH', `documents/${privateDoc}`, { storage_key: 'documents/other.pdf' })).s, 400);
+ok('document sharing cannot bypass dedicated permission route', (await api(mgr, 'PATCH', `documents/${privateDoc}`, { shared_with_client: false })).s, 400);
 const privateDownload = await fetch(`${B}/api/portal/documents/${privateDoc}/download`, { headers: { cookie: portalCookie } });
 ok('portal cannot download another client document', privateDownload.status, 404);
 
