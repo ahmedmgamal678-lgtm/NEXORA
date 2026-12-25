@@ -16,7 +16,21 @@ concurrency:
 jobs:
   validate:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: nexora_ci
+          POSTGRES_PASSWORD: nexora_ci
+          POSTGRES_DB: nexora_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U nexora_ci -d nexora_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     env:
       DATABASE_URL: postgresql://nexora_ci:nexora_ci@127.0.0.1:5432/nexora_ci
     steps:
@@ -29,7 +43,27 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
+      - name: Apply migrations to disposable CI database
+        run: npm run migrate
       - name: TypeScript check
         run: npm run typecheck
       - name: Production build
         run: npm run build
+      - name: Start application
+        run: |
+          npm run start > /tmp/nexora.log 2>&1 &
+          echo $! > /tmp/nexora.pid
+          for i in {1..60}; do
+            if curl --silent --fail http://127.0.0.1:3000/login > /dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          cat /tmp/nexora.log
+          exit 1
+      - name: Integration and authorization tests
+        run: npm test
+      - name: Stop application
+        if: always()
+        run: |
+          if [ -f /tmp/nexora.pid ]; then kill "$(cat /tmp/nexora.pid)" || true; fi
