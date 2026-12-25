@@ -4,11 +4,11 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node --env-file=.env scripts/test.mjs",
+    "test": "node scripts/test.mjs",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "migrate": "node --env-file=.env scripts/migrate.mjs",
+    "migrate": "node scripts/migrate.mjs",
     "typecheck": "tsc --noEmit"
   },
   "keywords": [],
