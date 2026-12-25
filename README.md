@@ -15,7 +15,7 @@ Open http://localhost:3000. The first visit creates the administrator account. N
 
 ## Validation
 - `npm run typecheck` checks TypeScript.
-- `npm test` runs the API/database smoke suite against the database configured for tests. It creates and modifies records; use a separate empty test database.
+- `npm test` runs the API/database smoke suite. First start the app with `npm run dev` in another terminal and make sure `.env` points to a separate, empty test database (never Production); the suite creates and modifies records.
 - `npm run build` creates the production build.
 
 ## Current modules
