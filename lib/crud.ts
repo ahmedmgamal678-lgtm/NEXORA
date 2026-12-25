@@ -24,14 +24,13 @@ function valid(type: string, v: unknown) {
   if (type === 'money' || type === 'nonnegativeMoney') {
     const s = typeof v === 'number' && Number.isFinite(v) ? String(v) : typeof v === 'string' ? v : '';
     const min = type === 'money' ? 0.000001 : 0;
-    return /^\\d{1,12}(\\.\\d{1,2})?$/.test(s) && Number(s) >= min;
+    return /^\d{1,12}(\.\d{1,2})?$/.test(s) && Number(s) >= min;
   }
   if (type === 'bool') return typeof v === 'boolean';
   if (type === 'id') return Number.isInteger(v) && (v as number) > 0 && (v as number) < 2 ** 31;
   if (type === 'percent' || type === 'nonnegativeInt') return Number.isInteger(v) && (v as number) >= 0 && (type !== 'percent' || (v as number) <= 100);
   if (type === 'hexColor') return typeof v === 'string' && /^#[0-9A-Fa-f]{6}$/.test(v);
   if (typeof v !== 'string' || !v.trim() || v.length > 5000) return false;
-  if (type === 'money') return /^\d{1,12}(\.\d{1,2})?$/.test(v) && Number(v) > 0;
   if (type === 'date') return /^\d{4}-\d\d-\d\d$/.test(v) && !isNaN(Date.parse(v)) && new Date(v).toISOString().startsWith(v);
   if (type === 'email') return /^\S+@\S+\.\S+$/.test(v);
   if (type === 'password') return v.length >= 10;
