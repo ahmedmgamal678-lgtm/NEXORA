@@ -72,10 +72,10 @@ export async function run(user: User, name: string, op: 'list' | 'create' | 'upd
     }
     if (spec.stamp) data[spec.stamp] = user.id;
   }
-  if (op === 'update' && !Object.keys(data).length) throw new Fail(400, 'Nothing to update');
   const portalPasswordHash = typeof data.portal_password === 'string' ? (data.portal_password.length >= 12 && data.portal_password.length <= 1024 ? hash(data.portal_password) : (() => { throw new Fail(400, 'Client portal password must be at least 12 characters'); })()) : undefined;
   delete data.portal_password;
   if (portalPasswordHash && (name !== 'clients' || body.status !== 'active' || typeof body.email !== 'string' || !body.email.trim())) throw new Fail(400, 'A portal password can only be set for an active client with an email address');
+  if (op === 'update' && !Object.keys(data).length && !portalPasswordHash) throw new Fail(400, 'Nothing to update');
   const c = await pool.connect();
   try {
     await c.query('begin');
@@ -83,13 +83,16 @@ export async function run(user: User, name: string, op: 'list' | 'create' | 'upd
     const keys = Object.keys(data), vals = Object.values(data);
     let sql: string, args = vals;
     if (op === 'create') sql = `insert into ${name}(${keys}) values(${keys.map((_, i) => '$' + (i + 1))}) returning id`;
-    else {
-      const set = op === 'update' ? keys.map((k, i) => `${k}=$${i + 1}`).join() : spec.remove === 'archive' ? 'archived_at=now()' : spec.remove === 'void' ? 'voided_at=now()' : "status='void'";
+    else if (op === 'update' && keys.length === 0 && name === 'clients' && portalPasswordHash) {
+      args = [id];
+      sql = 'select id from clients where id=$1 and archived_at is null';
+    } else {
+      const set = op === 'update' ? keys.map((k, i) => `${k}=${i + 1}`).join() : spec.remove === 'archive' ? 'archived_at=now()' : spec.remove === 'void' ? 'voided_at=now()' : "status='void'";
       args = op === 'update' ? [...vals] : [];
       args.push(id);
-      let where = `id=$${args.length}`;
+      let where = `id=${args.length}`;
       if (spec.remove === 'archive') where += ' and archived_at is null';
-      if (ownTask) { args.push(user.id); where += ` and assignee_id=$${args.length}`; }
+      if (ownTask) { args.push(user.id); where += ` and assignee_id=${args.length}`; }
       sql = `update ${name} set ${set} where ${where} returning id`;
     }
     const row = (await c.query(sql, args)).rows[0];
