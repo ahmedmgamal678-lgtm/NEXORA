@@ -1,4 +1,3 @@
-import { randomBytes } from 'node:crypto';
 import { pool } from './db';
 import { hash, type User } from './auth';
 type Spec = { fields: Record<string, string>; required: string[]; roles: string; remove?: 'archive' | 'void' | 'voidStatus'; stamp?: string; readonly?: boolean };
@@ -7,7 +6,7 @@ const e = (table: string, req: string, fields: Record<string, string>, extra: Pa
 export const ENTITIES: Record<string, Spec> = Object.fromEntries([
   e('users', 'name,email,password,role', { name: 'text', email: 'email', password: 'password', role: 'admin|manager|member', job_title: 'text', is_contractor: 'bool', active: 'bool' }, { roles: 'admin', remove: undefined }),
   e('leads', 'name', { name: 'text', email: 'email', phone: 'text', stage: 'new|assessment|proposal|approved|lost', owner_id: 'id', client_id: 'id' }),
-  e('clients', 'name', { name: 'text', business_type: 'text', email: 'email', phone: 'text', status: 'lead|active|inactive' }),
+  e('clients', 'name', { name: 'text', business_type: 'text', email: 'email', phone: 'text', status: 'lead|active|inactive', portal_password: 'password' }),
   e('client_notes', 'client_id,body', { client_id: 'id', body: 'text' }, { stamp: 'author_id' }),
   e('proposals', 'client_id,title,total', { client_id: 'id', lead_id: 'id', title: 'text', total: 'money', status: 'draft|sent|approved|rejected' }),
   e('contracts', 'reference,client_id,title,amount', { reference: 'text', client_id: 'id', project_id: 'id', title: 'text', amount: 'money', status: 'draft|sent|accepted|rejected|expired', sent_on: 'date', expires_on: 'date', notes: 'text' }, { stamp: 'created_by' }),
@@ -74,6 +73,9 @@ export async function run(user: User, name: string, op: 'list' | 'create' | 'upd
     if (spec.stamp) data[spec.stamp] = user.id;
   }
   if (op === 'update' && !Object.keys(data).length) throw new Fail(400, 'Nothing to update');
+  const portalPasswordHash = typeof data.portal_password === 'string' ? (data.portal_password.length >= 12 && data.portal_password.length <= 1024 ? hash(data.portal_password) : (() => { throw new Fail(400, 'Client portal password must be at least 12 characters'); })()) : undefined;
+  delete data.portal_password;
+  if (portalPasswordHash && (name !== 'clients' || body.status !== 'active' || typeof body.email !== 'string' || !body.email.trim())) throw new Fail(400, 'A portal password can only be set for an active client with an email address');
   const c = await pool.connect();
   try {
     await c.query('begin');
@@ -95,7 +97,7 @@ export async function run(user: User, name: string, op: 'list' | 'create' | 'upd
     if (name === 'users' && (data.active === false || data.password_hash || data.role)) await c.query('delete from sessions where user_id=$1', [row.id]);
     if (op === 'create' && (name === 'clients' || name === 'projects')) await c.query('insert into activity(message) values($1)', [`New ${name.slice(0, -1)}: ${data.name}`]);
     // Provision or synchronize Client Portal access whenever a client becomes active.
-    // OTP is the only supported portal sign-in method; the password hash is an unusable random placeholder.
+    // Portal credentials are stored only on the portal-user record.
     if (name === 'clients' && (op === 'create' || op === 'update')) {
       const clientId = op === 'create' ? Number(row.id) : Number(id);
       const client = (await c.query('select id,name,email,status from clients where id=$1 for update', [clientId])).rows[0];
@@ -104,14 +106,15 @@ export async function run(user: User, name: string, op: 'list' | 'create' | 'upd
         if (portal) {
           const conflict = (await c.query('select id from client_portal_users where lower(email)=lower($1) and client_id<>$2 limit 1', [client.email, clientId])).rows[0];
           if (conflict) throw new Fail(409, 'This email is already assigned to another client portal account');
-          await c.query('update client_portal_users set name=$1,email=$2,active=true where id=$3', [client.name, client.email.toLowerCase(), portal.id]);
+          await c.query(`update client_portal_users set name=$1,email=$2,active=true${portalPasswordHash ? ',password_hash=$4' : ''} where id=$3`, portalPasswordHash ? [client.name, client.email.toLowerCase(), portal.id, portalPasswordHash] : [client.name, client.email.toLowerCase(), portal.id]);
           await c.query('update client_portal_users set active=false where client_id=$1 and id<>$2', [clientId, portal.id]);
         } else {
+          if (!portalPasswordHash) throw new Fail(400, 'Set a client portal password (at least 12 characters) for this active client');
           const created = await c.query(`insert into client_portal_users(client_id,name,email,password_hash,active)
             values($1,$2,$3,$4,true)
-            on conflict(email) do update set name=excluded.name,active=true
+            on conflict(email) do update set name=excluded.name,active=true,password_hash=excluded.password_hash
             where client_portal_users.client_id=excluded.client_id
-            returning id`, [clientId, client.name, client.email.toLowerCase(), hash(randomBytes(32).toString('hex'))]);
+            returning id`, [clientId, client.name, client.email.toLowerCase(), portalPasswordHash]);
           if (!created.rows[0]) throw new Fail(409, 'This email is already assigned to another client portal account');
         }
       } else {
