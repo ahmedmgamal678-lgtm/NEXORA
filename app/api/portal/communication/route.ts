@@ -55,7 +55,7 @@ export async function POST(req: NextRequest) {
   } else {
     return NextResponse.json({ error: 'Unknown action' }, { status: 400 });
   }
-  const admins = await q(\
+  const admins = await q(
     'insert into notifications(user_id,kind,title,message,href,dedupe_key) ' +
     'select id,$1,$2,$3,$4,$5 from users where role=\'admin\' and active=true ' +
     'on conflict(user_id,dedupe_key) do nothing returning user_id',
