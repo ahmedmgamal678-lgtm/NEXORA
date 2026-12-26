@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { pool } from './db';
 import { hash, type User } from './auth';
 type Spec = { fields: Record<string, string>; required: string[]; roles: string; remove?: 'archive' | 'void' | 'voidStatus'; stamp?: string; readonly?: boolean };
@@ -93,6 +94,30 @@ export async function run(user: User, name: string, op: 'list' | 'create' | 'upd
     if (!row) throw new Fail(404, 'Record not found');
     if (name === 'users' && (data.active === false || data.password_hash || data.role)) await c.query('delete from sessions where user_id=$1', [row.id]);
     if (op === 'create' && (name === 'clients' || name === 'projects')) await c.query('insert into activity(message) values($1)', [`New ${name.slice(0, -1)}: ${data.name}`]);
+    // Provision or synchronize Client Portal access whenever a client becomes active.
+    // OTP is the only supported portal sign-in method; the password hash is an unusable random placeholder.
+    if (name === 'clients' && (op === 'create' || op === 'update')) {
+      const clientId = op === 'create' ? Number(row.id) : Number(id);
+      const client = (await c.query('select id,name,email,status from clients where id=$1 for update', [clientId])).rows[0];
+      if (client?.status === 'active' && client.email) {
+        const portal = (await c.query('select id from client_portal_users where client_id=$1 order by id limit 1 for update', [clientId])).rows[0];
+        if (portal) {
+          const conflict = (await c.query('select id from client_portal_users where lower(email)=lower($1) and client_id<>$2 limit 1', [client.email, clientId])).rows[0];
+          if (conflict) throw new Fail(409, 'This email is already assigned to another client portal account');
+          await c.query('update client_portal_users set name=$1,email=$2,active=true where id=$3', [client.name, client.email.toLowerCase(), portal.id]);
+          await c.query('update client_portal_users set active=false where client_id=$1 and id<>$2', [clientId, portal.id]);
+        } else {
+          const created = await c.query(`insert into client_portal_users(client_id,name,email,password_hash,active)
+            values($1,$2,$3,$4,true)
+            on conflict(email) do update set name=excluded.name,active=true
+            where client_portal_users.client_id=excluded.client_id
+            returning id`, [clientId, client.name, client.email.toLowerCase(), hash(randomBytes(32).toString('hex'))]);
+          if (!created.rows[0]) throw new Fail(409, 'This email is already assigned to another client portal account');
+        }
+      } else {
+        await c.query('update client_portal_users set active=false where client_id=$1', [clientId]);
+      }
+    }
     await c.query('commit');
     return row;
   } catch (err) {
