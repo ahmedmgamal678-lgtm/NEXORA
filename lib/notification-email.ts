@@ -9,11 +9,11 @@ export async function enqueueAndDispatchNotificationEmails(userId: number) {
   await pool.query("update notification_email_outbox set status='pending',next_attempt_at=now() where status='sending' and created_at < now()-interval '5 minutes'");
   await pool.query(`
     insert into notification_email_outbox(notification_id,user_id,recipient,subject,body)
-    select n.id,u.id,u.email,n.title,n.message
+    select n.id,u.id,coalesce(nullif($2,''),u.email),n.title,n.message
     from notifications n join users u on u.id=n.user_id
     where n.user_id=$1 and u.active=true and u.email is not null and n.created_at > now()-interval '10 minutes'
     on conflict(notification_id) do nothing
-  `, [userId]);
+  `, [userId, process.env.NOTIFICATION_TO_EMAIL ?? '']);
 
   for (let i = 0; i < 5; i++) {
     const client = await pool.connect();
