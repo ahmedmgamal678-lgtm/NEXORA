@@ -1,15 +1,20 @@
 import { pool } from './db';
 
-/** Optional Resend delivery. In-app notifications remain available when email is not configured. */
+/**
+ * Sends queued notification emails through the user's Google Apps Script web app.
+ * In-app notifications remain available if email delivery is not configured.
+ */
 export async function enqueueAndDispatchNotificationEmails(userId: number) {
-  const apiKey = process.env.RESEND_API_KEY;
-  const from = process.env.NOTIFICATION_FROM_EMAIL;
-  if (!apiKey || !from) return;
+  const webhookUrl = process.env.NEXORA_EMAIL_WEBHOOK_URL;
+  const webhookSecret = process.env.NEXORA_EMAIL_WEBHOOK_SECRET;
+  if (!webhookUrl || !webhookSecret) return;
 
   await pool.query("update notification_email_outbox set status='pending',next_attempt_at=now() where status='sending' and created_at < now()-interval '5 minutes'");
   await pool.query(`
     insert into notification_email_outbox(notification_id,user_id,recipient,subject,body)
-    select n.id,u.id,coalesce(nullif($2,''),u.email),n.title,n.message
+    select n.id,u.id,
+      coalesce(nullif(case when u.role='admin' then $2 else '' end,''),u.email),
+      n.title,n.message
     from notifications n join users u on u.id=n.user_id
     where n.user_id=$1 and u.active=true and u.email is not null and n.created_at > now()-interval '10 minutes'
     on conflict(notification_id) do nothing
@@ -39,13 +44,20 @@ export async function enqueueAndDispatchNotificationEmails(userId: number) {
     if (!item) break;
 
     try {
-      const response = await fetch('https://api.resend.com/emails', {
+      const response = await fetch(webhookUrl, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ from, to: [item.recipient], subject: item.subject, text: item.body }),
-        signal: AbortSignal.timeout(10000),
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          secret: webhookSecret,
+          subject: String(item.subject ?? 'NEXORA Notification'),
+          message: String(item.body ?? ''),
+        }),
+        redirect: 'follow',
+        signal: AbortSignal.timeout(15000),
       });
-      if (!response.ok) throw new Error(`Email provider returned ${response.status}`);
+      if (!response.ok) throw new Error(`Email webhook returned HTTP ${response.status}`);
+      const result = await response.json() as { success?: boolean; error?: string };
+      if (!result.success) throw new Error(result.error || 'Email webhook rejected the message');
       await pool.query("update notification_email_outbox set status='sent',sent_at=now(),last_error=null where id=$1", [item.id]);
     } catch (error) {
       const message = error instanceof Error ? error.message.slice(0, 300) : 'Email delivery failed';
