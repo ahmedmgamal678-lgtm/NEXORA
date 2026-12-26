@@ -64,8 +64,12 @@ export async function run(user: User, name: string, op: 'list' | 'create' | 'upd
     data[k === 'password' ? 'password_hash' : k] = k === 'password' ? hash(v as string) : k === 'email' && v ? (v as string).toLowerCase() : v;
   }
   if (op === 'create') {
-    const missing = spec.required.find(k => body[k] === undefined);
+    const missing = spec.required.find(k => body[k] === undefined || body[k] === null || body[k] === '');
     if (missing) throw new Fail(400, `Missing field: ${missing}`);
+    // Leave omitted optional values out of INSERT so PostgreSQL defaults apply.
+    for (const key of Object.keys(data)) {
+      if (data[key] === null && !spec.required.includes(key)) delete data[key];
+    }
     if (spec.stamp) data[spec.stamp] = user.id;
   }
   if (op === 'update' && !Object.keys(data).length) throw new Fail(400, 'Nothing to update');
