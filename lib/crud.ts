@@ -87,12 +87,12 @@ export async function run(user: User, name: string, op: 'list' | 'create' | 'upd
       args = [id];
       sql = 'select id from clients where id=$1 and archived_at is null';
     } else {
-      const set = op === 'update' ? keys.map((k, i) => `${k}=${i + 1}`).join() : spec.remove === 'archive' ? 'archived_at=now()' : spec.remove === 'void' ? 'voided_at=now()' : "status='void'";
+      const set = op === 'update' ? keys.map((k, i) => `${k}=$${i + 1}`).join() : spec.remove === 'archive' ? 'archived_at=now()' : spec.remove === 'void' ? 'voided_at=now()' : "status='void'";
       args = op === 'update' ? [...vals] : [];
       args.push(id);
-      let where = `id=${args.length}`;
+      let where = `id=$${args.length}`;
       if (spec.remove === 'archive') where += ' and archived_at is null';
-      if (ownTask) { args.push(user.id); where += ` and assignee_id=${args.length}`; }
+      if (ownTask) { args.push(user.id); where += ` and assignee_id=$${args.length}`; }
       sql = `update ${name} set ${set} where ${where} returning id`;
     }
     const row = (await c.query(sql, args)).rows[0];
