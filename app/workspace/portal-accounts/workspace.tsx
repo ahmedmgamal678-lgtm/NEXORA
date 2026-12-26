@@ -8,7 +8,7 @@ const field: React.CSSProperties = { background: '#0a0918', border: '1px solid #
 export default function PortalAccounts() {
   const [clients, setClients] = useState<Client[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
-  const [form, setForm] = useState({ client_id: '', name: '', email: '' });
+  const [form, setForm] = useState({ client_id: '', name: '', email: '', password: '' });
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
@@ -41,8 +41,8 @@ export default function PortalAccounts() {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Unable to create account');
-      setForm({ client_id: '', name: '', email: '' });
-      setNotice('Portal account created. Send an invitation from the accounts list.');
+      setForm({ client_id: '', name: '', email: '', password: '' });
+      setNotice('Portal account created with its password. Share the login details securely with the client.');
       await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Unable to create account');
@@ -82,10 +82,11 @@ export default function PortalAccounts() {
           </select></label>
           <label>Contact name<input required maxLength={160} value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} style={field} /></label>
           <label>Email<input required type="email" maxLength={254} value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} style={field} /></label>
+          <label>Password<input required type="password" minLength={12} maxLength={1024} autoComplete="new-password" value={form.password} onChange={e => setForm({ ...form, password: e.target.value })} style={field} /></label>
+          <p className="empty">Use at least 12 characters. The password is stored as a secure hash and is never shown in the accounts list.</p>
           {error && <p role="alert" style={{ color: '#fca5a5' }}>{error}</p>}
           <button disabled={busy}>{busy ? 'Creating…' : 'Create account'}</button>
         </form>
-        <p className="empty">After creating an account, send an invitation. The client receives a one-time activation link and chooses their own password.</p>
       </section>
       <section className="card">
         <h2>Existing accounts</h2>
