@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { randomBytes } from 'node:crypto';
 import { currentUser, hash } from '@/lib/auth';
 import { pool, q } from '@/lib/db';
 import { rateLimit } from '@/lib/rate-limit';
@@ -17,8 +16,8 @@ export async function POST(req: NextRequest) {
   const gate = await rateLimit(`portal-account-create:${user.id}`, 20, 60 * 60);
   if (!gate.allowed) return NextResponse.json({ error: 'Account creation limit reached. Try again later.' }, { status: 429, headers: { 'Retry-After': String(gate.retryAfter) } });
   const b = await req.json().catch(() => null);
-  if (!b || !Number.isInteger(b.client_id) || b.client_id < 1 || typeof b.name !== 'string' || !b.name.trim() || typeof b.email !== 'string' || !/^\S+@\S+\.\S+$/.test(b.email)) {
-    return NextResponse.json({ error: 'Provide a client, name and valid email.' }, { status: 400 });
+  if (!b || !Number.isInteger(b.client_id) || b.client_id < 1 || typeof b.name !== 'string' || !b.name.trim() || typeof b.email !== 'string' || !/^\S+@\S+\.\S+$/.test(b.email) || typeof b.password !== 'string' || b.password.length < 12 || b.password.length > 1024) {
+    return NextResponse.json({ error: 'Provide a client, name, valid email and a password of at least 12 characters.' }, { status: 400 });
   }
   try {
     const c = await pool.connect();
@@ -28,7 +27,7 @@ export async function POST(req: NextRequest) {
       const exists = await c.query('select 1 from clients where id=$1 and archived_at is null', [b.client_id]);
       if (!exists.rowCount) { await c.query('rollback'); return NextResponse.json({ error: 'Client not found' }, { status: 404 }); }
       const row = (await c.query(`insert into client_portal_users(client_id,name,email,password_hash) values($1,$2,$3,$4)
-        returning id,client_id,name,email,active,created_at`, [b.client_id,b.name.trim(),b.email.trim().toLowerCase(),hash(randomBytes(48).toString('base64url'))])).rows[0];
+        returning id,client_id,name,email,active,created_at`, [b.client_id,b.name.trim(),b.email.trim().toLowerCase(),hash(b.password)])).rows[0];
       await c.query('commit');
       return NextResponse.json(row, { status: 201 });
     } catch (e) { await c.query('rollback'); throw e; } finally { c.release(); }
